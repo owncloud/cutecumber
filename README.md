@@ -156,7 +156,7 @@ owncloud/client and the decisions behind it.
 
 ```sh
 cd harness
-pip install -e ".[test]" "black==24.3.*" "pylint==3.2.*"
+pip install -e ".[test]" -r ../ci/requirements-lint.txt
 pytest
 black --check .
 pylint cutecumber cutecumber/shim/*.py tests/*.py

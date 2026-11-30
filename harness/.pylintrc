@@ -40,6 +40,8 @@ variable-naming-style=snake_case
 
 [DESIGN]
 max-args=8
+# pylint >= 3.3 counts positional arguments separately; same limit as max-args
+max-positional-arguments=8
 
 [VARIABLES]
 allow-global-unused-variables=no
