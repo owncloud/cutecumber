@@ -8,6 +8,7 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QDialog>
+#include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -428,6 +429,41 @@ private Q_SLOTS:
         action->setObjectName(QStringLiteral("pasteAction"));
         field->addAction(action);
         QVERIFY(engine.matches(action, {{QStringLiteral("window"), wizardByName}}));
+    }
+
+    // Squish matches a text without its mnemonic markers: QFileDialog and QMessageBox give their standard buttons
+    // "&Choose" and "&Yes", and suites select them as "Choose" and "Yes"
+    void textMatchesWithoutMnemonics()
+    {
+        QDialog dialog;
+        auto *layout = new QVBoxLayout(&dialog);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Yes | QDialogButtonBox::No, &dialog);
+        auto *choose = new QPushButton(QStringLiteral("&Choose"), &dialog);
+        auto *save = new QPushButton(QStringLiteral("Save && &Close"), &dialog);
+        layout->addWidget(buttons);
+        layout->addWidget(choose);
+        layout->addWidget(save);
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        QAbstractButton *yes = buttons->button(QDialogButtonBox::Yes);
+        QCOMPARE(yes->text(), QStringLiteral("&Yes"));
+        Registry registry;
+        SelectorEngine engine(registry);
+
+        const auto byText = [&](const char *text) {
+            return objectsOf(engine.findAll({{QStringLiteral("type"), QStringLiteral("QPushButton")}, {QStringLiteral("text"), QString::fromUtf8(text)}}));
+        };
+        QCOMPARE(byText("Yes"), QObjectList({yes}));
+        QCOMPARE(byText("&Yes"), QObjectList({yes}));
+        QCOMPARE(byText("Choose"), QObjectList({choose}));
+        // "&&" is a literal ampersand
+        QCOMPARE(byText("Save & Close"), QObjectList({save}));
+        QCOMPARE(byText("Save && &Close"), QObjectList({save}));
+        QVERIFY(byText("Save  Close").isEmpty());
+        // the rest of the text still has to match, and a pattern sees the text as it is
+        QVERIFY(byText("Choos").isEmpty());
+        QVERIFY(engine.findAll(json(R"({"type":"QPushButton","text":{"$regex":"^Choose$"}})")).empty());
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QPushButton","text":{"$regex":"^&Choose$"}})"))), QObjectList({choose}));
     }
 
     void menuActionsAreSearched()

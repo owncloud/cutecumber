@@ -35,6 +35,7 @@ namespace {
     const QLatin1String aboveWidgetKey("aboveWidget");
     const QLatin1String leftWidgetKey("leftWidget");
     const QLatin1String buddyKey("buddy");
+    const QLatin1String textKey("text");
     const QLatin1String handleKey("$handle");
     const QLatin1String regexKey("$regex");
     const QLatin1String wildcardKey("$wildcard");
@@ -397,6 +398,24 @@ bool valueMatches(const QJsonValue &want, const QVariant &have)
     return textOfJson(want) == have.toString();
 }
 
+// A widget's text without its mnemonic markers: "&Yes" reads "Yes", and "&&" is a literal "&".
+static QString withoutMnemonics(const QString &text)
+{
+    QString plain;
+    plain.reserve(text.size());
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        if (text.at(i) == u'&') {
+            if (i + 1 < text.size() && text.at(i + 1) == u'&') {
+                plain.append(u'&');
+                ++i;
+            }
+            continue;
+        }
+        plain.append(text.at(i));
+    }
+    return plain;
+}
+
 QObjectList searchChildren(const QObject *object)
 {
     QObjectList children = object->children();
@@ -743,7 +762,13 @@ bool SelectorEngine::matchesKey(const Target &target, const QString &key, const 
             return QString::fromLatin1(keys) == wanted;
         }
     }
-    return valueMatches(want, property->value);
+    if (valueMatches(want, property->value)) {
+        return true;
+    }
+    // Squish matches an object's text without its mnemonic markers: "Choose" finds the button "&Choose", the text
+    // QFileDialog and QMessageBox give their standard buttons; a pattern still sees the text as it is
+    return object && key == textKey && want.isString() && isStringVariant(property->value)
+        && withoutMnemonics(property->value.toString()) == want.toString();
 }
 
 bool SelectorEngine::matchesBuddy(QObject *object, const QJsonValue &want)

@@ -5,6 +5,13 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## Unreleased
+
+- [#8](https://github.com/owncloud/cutecumber/pull/8) - Changed: a plain-string `text` selector also
+  matches an object whose text differs only by mnemonic markers, as Squish does: `"Choose"` finds the
+  button `&Choose`, the text QFileDialog and QMessageBox give their standard buttons, and `&&` stays a
+  literal `&`. An exact match and patterns (`$regex`, `$wildcard`) see the text as it is.
+
 ## 0.1.2 - 2026-11-30
 
 - [#6](https://github.com/owncloud/cutecumber/pull/6) - Added: a lookup that times out says why in its
