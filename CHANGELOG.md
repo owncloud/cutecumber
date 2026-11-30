@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
-## Unreleased
+## 0.1.4 - 2026-11-30
 
 - [#10](https://github.com/owncloud/cutecumber/pull/10) - Added: `object.parent(obj)`, Squish's parent of
   an object, through a new probe request `parent`, the inverse of `children`: a Qt Quick item's visual
