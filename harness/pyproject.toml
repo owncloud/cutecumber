@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cutecumber"
-version = "0.1.1"
+version = "0.1.2"
 description = "Squish-compatible BDD GUI test runner for Qt Widgets and Qt Quick applications"
 license = "MIT"
 license-files = ["LICENSE"]
