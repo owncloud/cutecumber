@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 ownCloud GmbH - A Kiteworks Company and ownCloud contributors
+# SPDX-License-Identifier: MIT
+
+# Workflow linter of the zizmor job
+zizmor==1.33.1

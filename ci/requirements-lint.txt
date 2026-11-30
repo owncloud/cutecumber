@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 ownCloud GmbH - A Kiteworks Company and ownCloud contributors
+# SPDX-License-Identifier: MIT
+
+# Formatter and linter of the runner job
+black==24.3.0
+pylint==3.2.7
