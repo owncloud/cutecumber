@@ -8,9 +8,10 @@ SPDX-License-Identifier: MIT
 ## Unreleased
 
 - [#8](https://github.com/owncloud/cutecumber/pull/8) - Changed: a plain-string `text` selector also
-  matches an object whose text differs only by mnemonic markers, as Squish does: `"Choose"` finds the
-  button `&Choose`, the text QFileDialog and QMessageBox give their standard buttons, and `&&` stays a
-  literal `&`. An exact match and patterns (`$regex`, `$wildcard`) see the text as it is.
+  matches a button, action or tab whose text differs only by mnemonic markers, as Squish does: `"Choose"`
+  finds the button `&Choose`, the text QFileDialog and QMessageBox give their standard buttons. `&&` stays
+  a literal `&`, and the translated form `(&Y)` goes with its parentheses. Other objects (a line edit, a
+  label) and patterns (`$regex`, `$wildcard`) see the text as it is.
 
 ## 0.1.2 - 2026-11-30
 

@@ -5,6 +5,7 @@
 
 #include "jsonvalue.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QGuiApplication>
@@ -398,22 +399,41 @@ bool valueMatches(const QJsonValue &want, const QVariant &have)
     return textOfJson(want) == have.toString();
 }
 
-// A widget's text without its mnemonic markers: "&Yes" reads "Yes", and "&&" is a literal "&".
+// A text without its mnemonic markers, as Squish and Qt show it: "&Yes" reads "Yes", "&&" is a literal "&", and the
+// form translations use, "(&Y)" after the text, goes with its parentheses ("はい(&Y)" reads "はい").
 static QString withoutMnemonics(const QString &text)
 {
     QString plain;
     plain.reserve(text.size());
     for (qsizetype i = 0; i < text.size(); ++i) {
-        if (text.at(i) == u'&') {
+        const QChar c = text.at(i);
+        if (c == u'(' && i + 3 < text.size() && text.at(i + 1) == u'&' && text.at(i + 2) != u'&' && text.at(i + 3) == u')') {
+            i += 3;
+            continue;
+        }
+        if (c == u'&') {
             if (i + 1 < text.size() && text.at(i + 1) == u'&') {
                 plain.append(u'&');
                 ++i;
             }
             continue;
         }
-        plain.append(text.at(i));
+        plain.append(c);
     }
     return plain;
+}
+
+// Whether a target shows its text with mnemonics: buttons, actions and tabs. A line edit, a text edit or a label
+// shows an "&" in its text as it is.
+static bool showsMnemonics(const Target &target)
+{
+    if (const auto *object = std::get_if<QObject *>(&target)) {
+        return qobject_cast<const QAbstractButton *>(*object) || qobject_cast<const QAction *>(*object);
+    }
+    if (const auto *item = std::get_if<SyntheticItem>(&target)) {
+        return item->kind == QLatin1String("TabItem");
+    }
+    return false;
 }
 
 QObjectList searchChildren(const QObject *object)
@@ -765,9 +785,9 @@ bool SelectorEngine::matchesKey(const Target &target, const QString &key, const 
     if (valueMatches(want, property->value)) {
         return true;
     }
-    // Squish matches an object's text without its mnemonic markers: "Choose" finds the button "&Choose", the text
-    // QFileDialog and QMessageBox give their standard buttons; a pattern still sees the text as it is
-    return object && key == textKey && want.isString() && isStringVariant(property->value)
+    // Squish matches the text of a button, action or tab without its mnemonic markers: "Choose" finds the button
+    // "&Choose", the text QFileDialog and QMessageBox give their standard buttons; a pattern sees the text as it is
+    return key == textKey && want.isString() && isStringVariant(property->value) && showsMnemonics(target)
         && withoutMnemonics(property->value.toString()) == want.toString();
 }
 

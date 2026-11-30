@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ownCloud GmbH - A Kiteworks Company and ownCloud contributors
 // SPDX-License-Identifier: MIT
 
+#include "items.h"
 #include "probe.h"
 #include "registry.h"
 #include "selector.h"
@@ -20,6 +21,7 @@
 #include <QSet>
 #include <QSlider>
 #include <QStackedWidget>
+#include <QTabBar>
 #include <QTest>
 #include <QVBoxLayout>
 #include <QWizard>
@@ -464,6 +466,36 @@ private Q_SLOTS:
         QVERIFY(byText("Choos").isEmpty());
         QVERIFY(engine.findAll(json(R"({"type":"QPushButton","text":{"$regex":"^Choose$"}})")).empty());
         QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QPushButton","text":{"$regex":"^&Choose$"}})"))), QObjectList({choose}));
+    }
+
+    // Only what shows its text with mnemonics matches without them: a button in its translated form "(&Y)" and a tab
+    // do, a line edit with an "&" typed into it does not
+    void textMatchesWithoutMnemonicsOnlyWhereShown()
+    {
+        QDialog dialog;
+        auto *layout = new QVBoxLayout(&dialog);
+        auto *translated = new QPushButton(QStringLiteral("はい(&Y)"), &dialog);
+        auto *edit = new QLineEdit(QStringLiteral("R&D"), &dialog);
+        auto *tabs = new QTabBar(&dialog);
+        tabs->setObjectName(QStringLiteral("tabs"));
+        tabs->addTab(QStringLiteral("&General"));
+        tabs->addTab(QStringLiteral("&Network"));
+        layout->addWidget(translated);
+        layout->addWidget(edit);
+        layout->addWidget(tabs);
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        Registry registry;
+        SelectorEngine engine(registry);
+        registerItemSupport(engine, registry);
+
+        QCOMPARE(objectsOf(engine.findAll({{QStringLiteral("type"), QStringLiteral("QPushButton")}, {QStringLiteral("text"), QStringLiteral("はい")}})),
+            QObjectList({translated}));
+        QVERIFY(engine.findAll(json(R"({"type":"QLineEdit","text":"RD"})")).empty());
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLineEdit","text":"R&D"})"))), QObjectList({edit}));
+        const auto general = engine.findAll(json(R"({"type":"TabItem","container":{"name":"tabs","type":"QTabBar"},"text":"General"})"));
+        QCOMPARE(general.size(), size_t(1));
+        QCOMPARE(std::get<SyntheticItem>(general.front()).index, 0);
     }
 
     void menuActionsAreSearched()
