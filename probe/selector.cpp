@@ -408,6 +408,10 @@ static QString withoutMnemonics(const QString &text)
     for (qsizetype i = 0; i < text.size(); ++i) {
         const QChar c = text.at(i);
         if (c == u'(' && i + 3 < text.size() && text.at(i + 1) == u'&' && text.at(i + 2) != u'&' && text.at(i + 3) == u')') {
+            // with the spaces before it: "Ja (&J)" reads "Ja"
+            while (!plain.isEmpty() && plain.back().isSpace()) {
+                plain.chop(1);
+            }
             i += 3;
             continue;
         }
@@ -423,12 +427,16 @@ static QString withoutMnemonics(const QString &text)
     return plain;
 }
 
-// Whether a target shows its text with mnemonics: buttons, actions and tabs. A line edit, a text edit or a label
-// shows an "&" in its text as it is.
+// Whether a target shows its text with mnemonics: buttons (Qt Quick ones too), actions, tabs and a label with a
+// buddy. A line edit, a text edit or a label without a buddy shows an "&" in its text as it is.
 static bool showsMnemonics(const Target &target)
 {
     if (const auto *object = std::get_if<QObject *>(&target)) {
-        return qobject_cast<const QAbstractButton *>(*object) || qobject_cast<const QAction *>(*object);
+        if (const auto *label = qobject_cast<const QLabel *>(*object)) {
+            return label->buddy() != nullptr;
+        }
+        return qobject_cast<const QAbstractButton *>(*object) || qobject_cast<const QAction *>(*object)
+            || (*object)->inherits("QQuickAbstractButton");
     }
     if (const auto *item = std::get_if<SyntheticItem>(&target)) {
         return item->kind == QLatin1String("TabItem");

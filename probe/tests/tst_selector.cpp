@@ -468,20 +468,29 @@ private Q_SLOTS:
         QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QPushButton","text":{"$regex":"^&Choose$"}})"))), QObjectList({choose}));
     }
 
-    // Only what shows its text with mnemonics matches without them: a button in its translated form "(&Y)" and a tab
-    // do, a line edit with an "&" typed into it does not
+    // Only what shows its text with mnemonics matches without them: a button in its translated forms "(&Y)" and
+    // " (&J)", a tab and a label with a buddy do; a line edit with an "&" typed into it and a plain label do not
     void textMatchesWithoutMnemonicsOnlyWhereShown()
     {
         QDialog dialog;
         auto *layout = new QVBoxLayout(&dialog);
         auto *translated = new QPushButton(QStringLiteral("はい(&Y)"), &dialog);
+        auto *spaced = new QPushButton(QStringLiteral("Ja (&J)"), &dialog);
         auto *edit = new QLineEdit(QStringLiteral("R&D"), &dialog);
+        auto *nameEdit = new QLineEdit(&dialog);
+        auto *buddied = new QLabel(QStringLiteral("&Name:"), &dialog);
+        buddied->setBuddy(nameEdit);
+        auto *plainLabel = new QLabel(QStringLiteral("Tom & Jerry"), &dialog);
         auto *tabs = new QTabBar(&dialog);
         tabs->setObjectName(QStringLiteral("tabs"));
         tabs->addTab(QStringLiteral("&General"));
         tabs->addTab(QStringLiteral("&Network"));
         layout->addWidget(translated);
+        layout->addWidget(spaced);
         layout->addWidget(edit);
+        layout->addWidget(buddied);
+        layout->addWidget(nameEdit);
+        layout->addWidget(plainLabel);
         layout->addWidget(tabs);
         dialog.show();
         QVERIFY(QTest::qWaitForWindowExposed(&dialog));
@@ -491,7 +500,13 @@ private Q_SLOTS:
 
         QCOMPARE(objectsOf(engine.findAll({{QStringLiteral("type"), QStringLiteral("QPushButton")}, {QStringLiteral("text"), QStringLiteral("はい")}})),
             QObjectList({translated}));
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QPushButton","text":"Ja"})"))), QObjectList({spaced}));
         QVERIFY(engine.findAll(json(R"({"type":"QLineEdit","text":"RD"})")).empty());
+        // a label with a buddy shows its mnemonic, one without shows the "&"
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLabel","text":"Name:"})"))), QObjectList({buddied}));
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLineEdit","buddy":{"type":"QLabel","text":"Name:"}})"))), QObjectList({nameEdit}));
+        QVERIFY(engine.findAll(json(R"({"type":"QLabel","text":"Tom  Jerry"})")).empty());
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLabel","text":"Tom & Jerry"})"))), QObjectList({plainLabel}));
         QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLineEdit","text":"R&D"})"))), QObjectList({edit}));
         const auto general = engine.findAll(json(R"({"type":"TabItem","container":{"name":"tabs","type":"QTabBar"},"text":"General"})"));
         QCOMPARE(general.size(), size_t(1));
