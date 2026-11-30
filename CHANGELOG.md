@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
-## Unreleased
+## 0.1.1 - 2026-11-30
 
 - [#4](https://github.com/owncloud/cutecumber/pull/4) - Changed: a `window` selector with a non-empty,
   exact objectName (`{"name": "SetupWizardWidget", ...}`) also matches a plain widget above the object,

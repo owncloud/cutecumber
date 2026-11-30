@@ -4,7 +4,7 @@
 # Builds on its own (cmake -S probe) and as a subproject of an application
 # (add_subdirectory or FetchContent), which then links cutecumber::probe.
 cmake_minimum_required(VERSION 3.18)
-project(CutecumberProbe VERSION 0.1.0 LANGUAGES CXX)
+project(CutecumberProbe VERSION 0.1.1 LANGUAGES CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(CUTECUMBER_STANDALONE ON)

@@ -34,7 +34,7 @@ if(MYAPP_WITH_CUTECUMBER)
     include(FetchContent)
     FetchContent_Declare(cutecumber
         GIT_REPOSITORY https://github.com/owncloud/cutecumber.git
-        GIT_TAG <commit sha> # v0.1.0
+        GIT_TAG <commit sha> # v0.1.1
         SOURCE_SUBDIR probe
     )
     FetchContent_MakeAvailable(cutecumber)
