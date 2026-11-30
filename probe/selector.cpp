@@ -298,8 +298,9 @@ namespace {
     // The windows an object counts as belonging to, innermost first: every window-like widget from the object itself
     // up to its window(), and for a popup (a menu) also those it pops up from, as Squish names a context menu by its
     // parent's window. A dialog is not chained to the window it is parented to. A non-widget (an action, a Qt Quick
-    // item) belongs to its parents' windows.
-    QObjectList windowsOf(const SelectorEngine &engine, QObject *object)
+    // item) belongs to its parents' windows. With plainWidgets, every widget above the object on those paths counts
+    // as well (see namesOneWidget); the object itself still counts only when it is window-like.
+    QObjectList windowsOf(const SelectorEngine &engine, QObject *object, bool plainWidgets = false)
     {
         QObjectList windows;
         QObjectList pending{object};
@@ -312,7 +313,7 @@ namespace {
             visited.insert(next);
             if (auto *widget = qobject_cast<QWidget *>(next)) {
                 while (widget) {
-                    if (isWindowLike(widget) && !windows.contains(widget)) {
+                    if ((isWindowLike(widget) || (plainWidgets && widget != object)) && !windows.contains(widget)) {
                         windows.append(widget);
                     }
                     if (widget->isWindow() && widget->windowType() != Qt::Popup) {
@@ -325,6 +326,20 @@ namespace {
             }
         }
         return windows;
+    }
+
+    // Whether a `window` selector names a widget exactly, by a non-empty objectName as a plain string (not a
+    // pattern). Squish then also names objects by a plain widget embedded in a window, not only by window-like ones:
+    // owncloud/client 6 scopes its setup wizard's fields by {"name": "SetupWizardWidget", "type":
+    // "OCC::Wizard::SetupWizardWidget"}, a plain widget inside the settings dialog. A generic window selector
+    // ({"type": "QWidget", "unnamed": 1}), a pattern or a handle still matches window-like widgets only.
+    bool namesOneWidget(const QJsonValue &want)
+    {
+        if (!want.isObject()) {
+            return false;
+        }
+        const QJsonValue name = want.toObject().value(nameKey);
+        return name.isString() && !name.toString().isEmpty();
     }
 
     // Parentless top-level widgets, the ones shown first first (QGuiApplication keeps its windows in creation order,
@@ -668,8 +683,9 @@ bool SelectorEngine::matchesKeys(const Target &target, const QJsonObject &select
         if (!object) {
             return false;
         }
-        const QObjectList windows = windowsOf(*this, *object);
-        if (!std::any_of(windows.begin(), windows.end(), [&](QObject *window) { return matchesObject(window, selector.value(windowKey)); })) {
+        const QJsonValue want = selector.value(windowKey);
+        const QObjectList windows = windowsOf(*this, *object, namesOneWidget(want));
+        if (!std::any_of(windows.begin(), windows.end(), [&](QObject *window) { return matchesObject(window, want); })) {
             return false;
         }
     }
