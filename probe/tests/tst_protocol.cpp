@@ -15,6 +15,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMenu>
+#include <QTreeView>
 #include <QPushButton>
 #include <QRect>
 #include <QSize>
@@ -238,7 +239,24 @@ private Q_SLOTS:
         const QModelIndex topIndex = model.index(0, 0);
         const QModelIndex nested = model.index(0, 0, topIndex);
         QCOMPARE(parentOf(probe.registry().ref(nested)), QJsonValue(probe.registry().ref(topIndex)));
+        // no view has shown the model: the top of the model has no parent
         QCOMPARE(parentOf(probe.registry().ref(topIndex)).toObject().value(QStringLiteral("$handle")), QJsonValue(QJsonValue::Null));
+        // once a view lists it among its children, an index at the view's root hangs from the view
+        QTreeView view;
+        view.setModel(&model);
+        const QJsonObject viewRef = probe.registry().ref(&view);
+        QVERIFY(result(request(probe, QStringLiteral("children"), {{QStringLiteral("handle"), viewRef}})).toArray().contains(probe.registry().ref(topIndex)));
+        QCOMPARE(parentOf(probe.registry().ref(topIndex)), QJsonValue(viewRef));
+        QCOMPARE(parentOf(probe.registry().ref(nested)), QJsonValue(probe.registry().ref(topIndex)));
+
+        // an action hangs from the menu that shows it, as `children` and `container` have it, not from its QObject parent
+        QWidget window;
+        QMenu menu;
+        auto *action = new QAction(QStringLiteral("Open"), &window);
+        menu.addAction(action);
+        QCOMPARE(parentOf(probe.registry().ref(action)), QJsonValue(probe.registry().ref(&menu)));
+        QAction loose(QStringLiteral("loose"), &window);
+        QCOMPARE(parentOf(probe.registry().ref(&loose)), QJsonValue(probe.registry().ref(&window)));
     }
 
     void menuChildrenIncludeActions()

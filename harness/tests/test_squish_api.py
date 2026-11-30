@@ -143,6 +143,8 @@ def test_object_parent_walks_up_to_the_null_object(fake):
     assert object.parent(parent).is_null()
     with pytest.raises(TypeError):
         object.parent({"name": "label"})
+    with pytest.raises(TypeError):
+        object.parent(object.parent(parent))
 
 
 def test_find_all_objects_and_children(fake):

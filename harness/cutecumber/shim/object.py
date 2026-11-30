@@ -16,8 +16,8 @@ def children(obj):
 
 def parent(obj):
     """The parent of a live object, as the selectors see it; the null object at the top."""
-    if not isinstance(obj, RemoteObject):
-        raise TypeError(f"object.parent() needs an object, got {obj!r}")
+    if not isinstance(obj, RemoteObject) or obj.is_null():
+        raise TypeError(f"object.parent() needs a live object, got {obj!r}")
     return wrap(obj.client, request(obj.client, "parent", handle=obj.handle))
 
 

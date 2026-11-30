@@ -7,6 +7,8 @@
 #include "items.h"
 #include "quick.h"
 
+#include <QAbstractItemView>
+#include <QAction>
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -259,19 +261,33 @@ QJsonValue Probe::get(const QJsonObject &params)
         QJsonObject{{QStringLiteral("isMethod"), isMethod(target, name)}}};
 }
 
-// The parent the selectors see: a Qt Quick item's visual parent, the view of a tab or header item, the parent index of a
-// nested model index (the null reference at the top of a model); the null reference for a parentless object
+// The inverse of `children`, the parent the selectors see: a Qt Quick item's visual parent, the menu or widget that shows
+// an action (else its QObject parent), the widget that shows a tab or header item, the view of a model index at the
+// view's root and the parent index of a nested one; the null reference for a parentless object
 QJsonValue Probe::parent(const QJsonObject &params)
 {
     const Target target = _registry.resolve(params.value(QStringLiteral("handle")));
     if (const auto *object = std::get_if<QObject *>(&target)) {
+        if (const auto *action = qobject_cast<const QAction *>(*object)) {
+            const auto shownBy = action->associatedObjects();
+            for (QObject *widget : shownBy) {
+                if (qobject_cast<QWidget *>(widget)) {
+                    return _registry.ref(widget);
+                }
+            }
+        }
         QObject *parent = _selectors.parentOf(*object);
         return parent ? _registry.ref(parent) : Registry::nullRef();
     }
     if (const auto *item = std::get_if<SyntheticItem>(&target)) {
         return item->owner ? _registry.ref(item->owner.data()) : Registry::nullRef();
     }
-    const QModelIndex parent = std::get<QPersistentModelIndex>(target).parent();
+    const QPersistentModelIndex &index = std::get<QPersistentModelIndex>(target);
+    const QModelIndex parent = index.parent();
+    // the view that showed it last lists it among its children when the index sits at its root
+    if (QAbstractItemView *view = viewOf(index); view && parent == view->rootIndex()) {
+        return _registry.ref(view);
+    }
     return parent.isValid() ? _registry.ref(parent) : Registry::nullRef();
 }
 

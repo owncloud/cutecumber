@@ -8,9 +8,10 @@ SPDX-License-Identifier: MIT
 ## Unreleased
 
 - [#10](https://github.com/owncloud/cutecumber/pull/10) - Added: `object.parent(obj)`, Squish's parent of
-  an object, through a new probe request `parent`: the parent the selectors see (a Qt Quick item's visual
-  parent, the view of a tab or header item, a nested model index's parent index), and the null object at
-  the top.
+  an object, through a new probe request `parent`, the inverse of `children`: a Qt Quick item's visual
+  parent, the menu or widget that shows an action, the widget that shows a tab or header item, the view
+  of a model index at the view's root and the parent index of a nested one, and the null object at the
+  top. Calling it on the null object raises a `TypeError`.
 
 ## 0.1.3 - 2026-11-30
 
