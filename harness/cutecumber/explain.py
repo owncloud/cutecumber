@@ -57,17 +57,35 @@ def _explain(client, selector, ready, depth, found):
     if found:
         if ready:
             return [_not_ready(client, selector, found)]
-        return ["it appeared just after the timeout"] if depth == 0 else []
+        return [] if depth else ["it appeared just after the timeout"]
     if "occurrence" in selector:
         occurrence = selector["occurrence"]
         selector = {k: v for k, v in selector.items() if k != "occurrence"}
-        try:
-            matches = _find_all(client, selector)
-        except _Rejected:
-            matches = []
-        if matches and isinstance(occurrence, int) and len(matches) < occurrence:
-            return [f"there are only {_count(matches)} without 'occurrence'"]
-    # a scope that matches nothing is the cause; explain it instead
+        if line := _too_few(client, selector, occurrence):
+            return [line]
+    if lines := _empty_scope(client, selector, depth):
+        return lines
+    if len(selector) == 1 and next(iter(selector)) not in _SCOPE_KEYS:
+        ((key, value),) = selector.items()
+        return [f"no object has {key}={value!r}"]
+    return _near_misses(client, selector) or [
+        "no single key explains it: without any one key it still matches nothing"
+    ]
+
+
+def _too_few(client, selector, occurrence):
+    """The line for an occurrence past the number of matches, if it is."""
+    try:
+        matches = _find_all(client, selector)
+    except _Rejected:
+        return None
+    if matches and isinstance(occurrence, int) and len(matches) < occurrence:
+        return f"there are only {_count(matches)} without 'occurrence'"
+    return None
+
+
+def _empty_scope(client, selector, depth):
+    """The lines for a scope that matches nothing, the cause; explained in turn."""
     for key in _SCOPE_KEYS:
         scope = selector.get(key)
         if _is_selector(scope) and not _find_all(client, scope):
@@ -76,9 +94,11 @@ def _explain(client, selector, ready, depth, found):
                 nested = _explain(client, scope, False, depth + 1, [])
                 lines += ["  " + line for line in nested]
             return lines
-    if len(selector) == 1 and next(iter(selector)) not in _SCOPE_KEYS:
-        ((key, value),) = selector.items()
-        return [f"no object has {key}={value!r}"]
+    return []
+
+
+def _near_misses(client, selector):
+    """A line for every key without which the selector matches something."""
     lines = []
     for key in selector:
         rest = {k: v for k, v in selector.items() if k != key}
@@ -89,10 +109,6 @@ def _explain(client, selector, ready, depth, found):
         if near:
             described = _describe(client, near, key)
             lines.append(f"without {key!r} it matches {_count(near)}: {described}")
-    if not lines:
-        lines.append(
-            "no single key explains it: without any one key it still matches nothing"
-        )
     return lines
 
 
