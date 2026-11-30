@@ -5,6 +5,15 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## Unreleased
+
+- [#8](https://github.com/owncloud/cutecumber/pull/8) - Changed: a plain-string `text` selector also
+  matches a button (Qt Quick ones too), action, tab or buddied label whose text differs only by mnemonic
+  markers, as Squish does: `"Choose"` finds the button `&Choose`, the text QFileDialog and QMessageBox
+  give their standard buttons. `&&` stays a literal `&`, and the translated form `(&Y)` goes with its
+  parentheses and the spaces before it. Other objects (a line edit, a label without a buddy) and
+  patterns (`$regex`, `$wildcard`) see the text as it is.
+
 ## 0.1.2 - 2026-11-30
 
 - [#6](https://github.com/owncloud/cutecumber/pull/6) - Added: a lookup that times out says why in its

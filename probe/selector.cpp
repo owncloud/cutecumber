@@ -5,6 +5,7 @@
 
 #include "jsonvalue.h"
 
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QGuiApplication>
@@ -35,6 +36,7 @@ namespace {
     const QLatin1String aboveWidgetKey("aboveWidget");
     const QLatin1String leftWidgetKey("leftWidget");
     const QLatin1String buddyKey("buddy");
+    const QLatin1String textKey("text");
     const QLatin1String handleKey("$handle");
     const QLatin1String regexKey("$regex");
     const QLatin1String wildcardKey("$wildcard");
@@ -397,6 +399,51 @@ bool valueMatches(const QJsonValue &want, const QVariant &have)
     return textOfJson(want) == have.toString();
 }
 
+// A text without its mnemonic markers, as Squish and Qt show it: "&Yes" reads "Yes", "&&" is a literal "&", and the
+// form translations use, "(&Y)" after the text, goes with its parentheses ("はい(&Y)" reads "はい").
+static QString withoutMnemonics(const QString &text)
+{
+    QString plain;
+    plain.reserve(text.size());
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const QChar c = text.at(i);
+        if (c == u'(' && i + 3 < text.size() && text.at(i + 1) == u'&' && text.at(i + 2) != u'&' && text.at(i + 3) == u')') {
+            // with the spaces before it: "Ja (&J)" reads "Ja"
+            while (!plain.isEmpty() && plain.back().isSpace()) {
+                plain.chop(1);
+            }
+            i += 3;
+            continue;
+        }
+        if (c == u'&') {
+            if (i + 1 < text.size() && text.at(i + 1) == u'&') {
+                plain.append(u'&');
+                ++i;
+            }
+            continue;
+        }
+        plain.append(c);
+    }
+    return plain;
+}
+
+// Whether a target shows its text with mnemonics: buttons (Qt Quick ones too), actions, tabs and a label with a
+// buddy. A line edit, a text edit or a label without a buddy shows an "&" in its text as it is.
+static bool showsMnemonics(const Target &target)
+{
+    if (const auto *object = std::get_if<QObject *>(&target)) {
+        if (const auto *label = qobject_cast<const QLabel *>(*object)) {
+            return label->buddy() != nullptr;
+        }
+        return qobject_cast<const QAbstractButton *>(*object) || qobject_cast<const QAction *>(*object)
+            || (*object)->inherits("QQuickAbstractButton");
+    }
+    if (const auto *item = std::get_if<SyntheticItem>(&target)) {
+        return item->kind == QLatin1String("TabItem");
+    }
+    return false;
+}
+
 QObjectList searchChildren(const QObject *object)
 {
     QObjectList children = object->children();
@@ -743,7 +790,13 @@ bool SelectorEngine::matchesKey(const Target &target, const QString &key, const 
             return QString::fromLatin1(keys) == wanted;
         }
     }
-    return valueMatches(want, property->value);
+    if (valueMatches(want, property->value)) {
+        return true;
+    }
+    // Squish matches the text of a button, action or tab without its mnemonic markers: "Choose" finds the button
+    // "&Choose", the text QFileDialog and QMessageBox give their standard buttons; a pattern sees the text as it is
+    return key == textKey && want.isString() && isStringVariant(property->value) && showsMnemonics(target)
+        && withoutMnemonics(property->value.toString()) == want.toString();
 }
 
 bool SelectorEngine::matchesBuddy(QObject *object, const QJsonValue &want)

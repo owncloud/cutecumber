@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 ownCloud GmbH - A Kiteworks Company and ownCloud contributors
 // SPDX-License-Identifier: MIT
 
+#include "items.h"
 #include "probe.h"
 #include "registry.h"
 #include "selector.h"
@@ -8,6 +9,7 @@
 #include <QAction>
 #include <QCheckBox>
 #include <QDialog>
+#include <QDialogButtonBox>
 #include <QHBoxLayout>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -19,6 +21,7 @@
 #include <QSet>
 #include <QSlider>
 #include <QStackedWidget>
+#include <QTabBar>
 #include <QTest>
 #include <QVBoxLayout>
 #include <QWizard>
@@ -428,6 +431,86 @@ private Q_SLOTS:
         action->setObjectName(QStringLiteral("pasteAction"));
         field->addAction(action);
         QVERIFY(engine.matches(action, {{QStringLiteral("window"), wizardByName}}));
+    }
+
+    // Squish matches a text without its mnemonic markers: QFileDialog and QMessageBox give their standard buttons
+    // "&Choose" and "&Yes", and suites select them as "Choose" and "Yes"
+    void textMatchesWithoutMnemonics()
+    {
+        QDialog dialog;
+        auto *layout = new QVBoxLayout(&dialog);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Yes | QDialogButtonBox::No, &dialog);
+        auto *choose = new QPushButton(QStringLiteral("&Choose"), &dialog);
+        auto *save = new QPushButton(QStringLiteral("Save && &Close"), &dialog);
+        layout->addWidget(buttons);
+        layout->addWidget(choose);
+        layout->addWidget(save);
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        QAbstractButton *yes = buttons->button(QDialogButtonBox::Yes);
+        QCOMPARE(yes->text(), QStringLiteral("&Yes"));
+        Registry registry;
+        SelectorEngine engine(registry);
+
+        const auto byText = [&](const char *text) {
+            return objectsOf(engine.findAll({{QStringLiteral("type"), QStringLiteral("QPushButton")}, {QStringLiteral("text"), QString::fromUtf8(text)}}));
+        };
+        QCOMPARE(byText("Yes"), QObjectList({yes}));
+        QCOMPARE(byText("&Yes"), QObjectList({yes}));
+        QCOMPARE(byText("Choose"), QObjectList({choose}));
+        // "&&" is a literal ampersand
+        QCOMPARE(byText("Save & Close"), QObjectList({save}));
+        QCOMPARE(byText("Save && &Close"), QObjectList({save}));
+        QVERIFY(byText("Save  Close").isEmpty());
+        // the rest of the text still has to match, and a pattern sees the text as it is
+        QVERIFY(byText("Choos").isEmpty());
+        QVERIFY(engine.findAll(json(R"({"type":"QPushButton","text":{"$regex":"^Choose$"}})")).empty());
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QPushButton","text":{"$regex":"^&Choose$"}})"))), QObjectList({choose}));
+    }
+
+    // Only what shows its text with mnemonics matches without them: a button in its translated forms "(&Y)" and
+    // " (&J)", a tab and a label with a buddy do; a line edit with an "&" typed into it and a plain label do not
+    void textMatchesWithoutMnemonicsOnlyWhereShown()
+    {
+        QDialog dialog;
+        auto *layout = new QVBoxLayout(&dialog);
+        auto *translated = new QPushButton(QStringLiteral("はい(&Y)"), &dialog);
+        auto *spaced = new QPushButton(QStringLiteral("Ja (&J)"), &dialog);
+        auto *edit = new QLineEdit(QStringLiteral("R&D"), &dialog);
+        auto *nameEdit = new QLineEdit(&dialog);
+        auto *buddied = new QLabel(QStringLiteral("&Name:"), &dialog);
+        buddied->setBuddy(nameEdit);
+        auto *plainLabel = new QLabel(QStringLiteral("Tom & Jerry"), &dialog);
+        auto *tabs = new QTabBar(&dialog);
+        tabs->setObjectName(QStringLiteral("tabs"));
+        tabs->addTab(QStringLiteral("&General"));
+        tabs->addTab(QStringLiteral("&Network"));
+        layout->addWidget(translated);
+        layout->addWidget(spaced);
+        layout->addWidget(edit);
+        layout->addWidget(buddied);
+        layout->addWidget(nameEdit);
+        layout->addWidget(plainLabel);
+        layout->addWidget(tabs);
+        dialog.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&dialog));
+        Registry registry;
+        SelectorEngine engine(registry);
+        registerItemSupport(engine, registry);
+
+        QCOMPARE(objectsOf(engine.findAll({{QStringLiteral("type"), QStringLiteral("QPushButton")}, {QStringLiteral("text"), QStringLiteral("はい")}})),
+            QObjectList({translated}));
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QPushButton","text":"Ja"})"))), QObjectList({spaced}));
+        QVERIFY(engine.findAll(json(R"({"type":"QLineEdit","text":"RD"})")).empty());
+        // a label with a buddy shows its mnemonic, one without shows the "&"
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLabel","text":"Name:"})"))), QObjectList({buddied}));
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLineEdit","buddy":{"type":"QLabel","text":"Name:"}})"))), QObjectList({nameEdit}));
+        QVERIFY(engine.findAll(json(R"({"type":"QLabel","text":"Tom  Jerry"})")).empty());
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLabel","text":"Tom & Jerry"})"))), QObjectList({plainLabel}));
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"type":"QLineEdit","text":"R&D"})"))), QObjectList({edit}));
+        const auto general = engine.findAll(json(R"({"type":"TabItem","container":{"name":"tabs","type":"QTabBar"},"text":"General"})"));
+        QCOMPARE(general.size(), size_t(1));
+        QCOMPARE(std::get<SyntheticItem>(general.front()).index, 0);
     }
 
     void menuActionsAreSearched()
