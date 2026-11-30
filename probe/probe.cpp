@@ -9,6 +9,7 @@
 
 #include <QAbstractItemView>
 #include <QAction>
+#include <QMenu>
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -261,17 +262,20 @@ QJsonValue Probe::get(const QJsonObject &params)
         QJsonObject{{QStringLiteral("isMethod"), isMethod(target, name)}}};
 }
 
-// The inverse of `children`, the parent the selectors see: a Qt Quick item's visual parent, the menu or widget that shows
-// an action (else its QObject parent), the widget that shows a tab or header item, the view of a model index at the
-// view's root and the parent index of a nested one; the null reference for a parentless object
+// The inverse of `children`, the parent the selectors see: a Qt Quick item's visual parent, the menu that shows an action
+// it does not own (else the action's QObject parent), the widget that shows a tab or header item, the view of a model
+// index at the root of the view that showed it last and the parent index of a nested one; the null reference for a
+// parentless object
 QJsonValue Probe::parent(const QJsonObject &params)
 {
     const Target target = _registry.resolve(params.value(QStringLiteral("handle")));
     if (const auto *object = std::get_if<QObject *>(&target)) {
+        // `children` lists a menu's actions, also ones it does not own: such an action hangs from the first menu
+        // that shows it, whatever else shows it too; any other from its QObject parent
         if (const auto *action = qobject_cast<const QAction *>(*object)) {
             const auto shownBy = action->associatedObjects();
             for (QObject *widget : shownBy) {
-                if (qobject_cast<QWidget *>(widget)) {
+                if (qobject_cast<QMenu *>(widget) && widget != action->parent()) {
                     return _registry.ref(widget);
                 }
             }

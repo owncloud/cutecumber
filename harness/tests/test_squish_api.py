@@ -157,6 +157,8 @@ def test_find_all_objects_and_children(fake):
         RemoteObject(fake.client, second.handle),
     ]
     assert object.children(RemoteObject(fake.client, stack.handle)) == labels
+    with pytest.raises(TypeError):
+        object.children(RemoteObject(fake.client, None))
 
 
 def test_object_exists_does_not_wait(fake):

@@ -15,6 +15,7 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMenu>
+#include <QToolBar>
 #include <QTreeView>
 #include <QPushButton>
 #include <QRect>
@@ -255,7 +256,14 @@ private Q_SLOTS:
         auto *action = new QAction(QStringLiteral("Open"), &window);
         menu.addAction(action);
         QCOMPARE(parentOf(probe.registry().ref(action)), QJsonValue(probe.registry().ref(&menu)));
+        // whatever showed it first: a toolbar does not list actions among its children, a menu does
+        QToolBar toolbar;
+        auto *shared = new QAction(QStringLiteral("Save"), &window);
+        toolbar.addAction(shared);
+        menu.addAction(shared);
+        QCOMPARE(parentOf(probe.registry().ref(shared)), QJsonValue(probe.registry().ref(&menu)));
         QAction loose(QStringLiteral("loose"), &window);
+        toolbar.addAction(&loose);
         QCOMPARE(parentOf(probe.registry().ref(&loose)), QJsonValue(probe.registry().ref(&window)));
     }
 
