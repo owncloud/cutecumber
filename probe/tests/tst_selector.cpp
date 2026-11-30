@@ -16,6 +16,7 @@
 #include <QMainWindow>
 #include <QMenu>
 #include <QPushButton>
+#include <QSet>
 #include <QSlider>
 #include <QStackedWidget>
 #include <QTest>
@@ -360,9 +361,73 @@ private Q_SLOTS:
         const QJsonObject outsideInWizard =
             json(R"({"window":{"name":"AddFolderSyncWizard","type":"Fixture::EmbeddedWizard","visible":1},"name":"outside","type":"QPushButton"})");
         QVERIFY(engine.findAll(outsideInWizard).empty());
-        // a plain container is no window
-        QVERIFY(engine.findAll(json(R"({"window":{"name":"Panel","type":"QWidget","visible":1},"name":"outside","type":"QPushButton"})")).empty());
+        // a plain container is no window, unless a window selector names it exactly (see windowMatchesNamedEmbeddingWidgets)
+        QVERIFY(engine.findAll(json(R"({"window":{"name":{"$wildcard":"Pan*"},"type":"QWidget","visible":1},"name":"outside","type":"QPushButton"})"))
+                    .empty());
         QVERIFY(!engine.matches(outside, {{QStringLiteral("window"), registry.ref(panel)}}));
+        QCOMPARE(objectsOf(engine.findAll(json(R"({"window":{"name":"Panel","type":"QWidget","visible":1},"name":"outside","type":"QPushButton"})"))),
+            QObjectList({outside}));
+        QVERIFY(!engine.matches(cancel, {{QStringLiteral("window"), json(R"({"name":"Panel","type":"QWidget"})")}}));
+    }
+
+    // Squish names objects by a plain widget embedded in a window when the window selector spells out its objectName:
+    // owncloud/client 6 scopes its setup wizard's fields by SetupWizardWidget, a plain widget inside the settings
+    // dialog, with a container chained through it. A generic window selector still matches window-like widgets only.
+    void windowMatchesNamedEmbeddingWidgets()
+    {
+        QDialog settings;
+        settings.setObjectName(QStringLiteral("Settings"));
+        auto *settingsLayout = new QVBoxLayout(&settings);
+        auto *wizard = new QWidget(&settings);
+        wizard->setObjectName(QStringLiteral("SetupWizardWidget"));
+        auto *wizardLayout = new QVBoxLayout(wizard);
+        auto *content = new QStackedWidget(wizard);
+        content->setObjectName(QStringLiteral("contentWidget"));
+        auto *field = new QLineEdit(content);
+        field->setObjectName(QStringLiteral("urlLineEdit"));
+        content->addWidget(field);
+        wizardLayout->addWidget(content);
+        auto *page = new QWidget(&settings);
+        auto *pageLayout = new QVBoxLayout(page);
+        auto *beside = new QLineEdit(page);
+        beside->setObjectName(QStringLiteral("urlLineEdit"));
+        pageLayout->addWidget(beside);
+        settingsLayout->addWidget(wizard);
+        settingsLayout->addWidget(page);
+        settings.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&settings));
+        QVERIFY(!wizard->isWindow());
+        QVERIFY(field->isVisible());
+        QVERIFY(beside->isVisible());
+        Registry registry;
+        SelectorEngine engine(registry);
+
+        // client 6's selector for the server URL field
+        const QJsonObject fieldInWizard = json(R"({"container":{"name":"contentWidget","type":"QStackedWidget","visible":1,
+            "window":{"name":"SetupWizardWidget","type":"QWidget","visible":1}},"name":"urlLineEdit","type":"QLineEdit","visible":1})");
+        QCOMPARE(objectsOf(engine.findAll(fieldInWizard)), QObjectList({field}));
+        QCOMPARE(objectOf(engine.find(fieldInWizard, true)), field);
+        const QJsonObject wizardByName = json(R"({"name":"SetupWizardWidget","type":"QWidget","visible":1})");
+        QVERIFY(engine.matches(field, {{QStringLiteral("window"), wizardByName}}));
+        // the widget beside it does not belong to it
+        QVERIFY(!engine.matches(beside, {{QStringLiteral("window"), wizardByName}}));
+        // a widget is not its own window
+        QVERIFY(!engine.matches(wizard, {{QStringLiteral("window"), wizardByName}}));
+        // a generic window selector does not reach the plain widgets (type matches the exact class, so not the dialog)
+        QVERIFY(engine.findAll(json(R"({"window":{"type":"QWidget","visible":1},"name":"urlLineEdit","type":"QLineEdit"})")).empty());
+        // the dialog still counts
+        const QObjectList inSettings =
+            objectsOf(engine.findAll(json(R"({"window":{"name":"Settings","type":"QDialog","visible":1},"name":"urlLineEdit","type":"QLineEdit"})")));
+        QCOMPARE(QSet<QObject *>(inSettings.begin(), inSettings.end()), QSet<QObject *>({field, beside}));
+        QVERIFY(!engine.matches(beside, {{QStringLiteral("window"), json(R"({"type":"QWidget","unnamed":1,"visible":1})")}}));
+        // nor does a pattern, or an empty name
+        QVERIFY(!engine.matches(field, {{QStringLiteral("window"), json(R"({"name":{"$wildcard":"Setup*"},"type":"QWidget"})")}}));
+        QVERIFY(!engine.matches(beside, {{QStringLiteral("window"), json(R"({"name":"","type":"QWidget"})")}}));
+        // an action inside the named widget belongs to it too
+        auto *action = new QAction(QStringLiteral("Paste"), field);
+        action->setObjectName(QStringLiteral("pasteAction"));
+        field->addAction(action);
+        QVERIFY(engine.matches(action, {{QStringLiteral("window"), wizardByName}}));
     }
 
     void menuActionsAreSearched()

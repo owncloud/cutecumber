@@ -5,6 +5,16 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## Unreleased
+
+- [#4](https://github.com/owncloud/cutecumber/pull/4) - Changed: a `window` selector with a non-empty,
+  exact objectName (`{"name": "SetupWizardWidget", ...}`) also matches a plain widget above the object,
+  up to and through the windows it belongs to, as Squish does. owncloud/client 6 scopes its setup
+  wizard's fields by `SetupWizardWidget`, a plain widget inside the settings dialog, which 0.1.0 never
+  found. Lookups by such a selector can now find more objects than before. Window selectors without a
+  name, with a pattern or an empty name, and handles match windows, dialogs and main windows only, as
+  before, and an object is never its own window unless it is window-like.
+
 ## 0.1.0 - 2026-11-26
 
 The first release, extracted from owncloud/client, where the tool ran that project's GUI tests without
