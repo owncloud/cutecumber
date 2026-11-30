@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
-## Unreleased
+## 0.1.2 - 2026-11-30
 
 - [#6](https://github.com/owncloud/cutecumber/pull/6) - Added: a lookup that times out says why in its
   `LookupError`: the nested `container` or `window` that matches nothing, the single key that rules out
