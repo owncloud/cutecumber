@@ -3,4 +3,4 @@
 
 # Formatter and linter of the runner job
 black==26.10.1
-pylint==3.2.7
+pylint==4.1.4
