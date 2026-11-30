@@ -122,6 +122,13 @@ name (`text`, say), with exact values, regular expressions, wildcards and nested
 items below a `QQuickWidget`, where `type` is the QML type name and `id` the QML id. Objects come back
 as proxies: attribute access reads a Qt property, and a method name calls the slot or `Q_INVOKABLE`.
 
+When `waitForObject`, `waitForObjectExists` or `waitForObjectItem` gives up, the `LookupError` says
+why: which nested `container` or `window` matches nothing, which single key rules out the objects that
+match the rest of the selector (with their class, objectName and the value of that key), whether
+`occurrence` asks for more matches than there are, or that the object exists but is hidden or disabled
+(an item: its view), or appeared or became ready just after the timeout. `findObject`, which does not
+wait, raises the plain error.
+
 ## Limits
 
 - **Linux** is the only platform built and verified so far. The probe is plain Qt and uses
