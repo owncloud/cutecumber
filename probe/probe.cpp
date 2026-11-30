@@ -7,6 +7,9 @@
 #include "items.h"
 #include "quick.h"
 
+#include <QAbstractItemView>
+#include <QAction>
+#include <QMenu>
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -161,6 +164,7 @@ void Probe::registerBuiltinMethods()
     });
     registerMethod(QStringLiteral("get"), [this](const QJsonObject &params) { return get(params); });
     registerMethod(QStringLiteral("children"), [this](const QJsonObject &params) { return children(params); });
+    registerMethod(QStringLiteral("parent"), [this](const QJsonObject &params) { return parent(params); });
     registerMethod(QStringLiteral("release"), [this](const QJsonObject &) -> QJsonValue {
         _registry.clear();
         return QJsonValue::Null;
@@ -256,6 +260,39 @@ QJsonValue Probe::get(const QJsonObject &params)
     }
     throw ProbeError{QStringLiteral("NoSuchProperty"), QStringLiteral("%1 has no property %2").arg(_registry.className(target), name),
         QJsonObject{{QStringLiteral("isMethod"), isMethod(target, name)}}};
+}
+
+// The inverse of `children`, the parent the selectors see: a Qt Quick item's visual parent, the menu that shows an action
+// it does not own (else the action's QObject parent), the widget that shows a tab or header item, the view of a model
+// index at the root of the view that showed it last and the parent index of a nested one; the null reference for a
+// parentless object
+QJsonValue Probe::parent(const QJsonObject &params)
+{
+    const Target target = _registry.resolve(params.value(QStringLiteral("handle")));
+    if (const auto *object = std::get_if<QObject *>(&target)) {
+        // `children` lists a menu's actions, also ones it does not own: such an action hangs from the first menu
+        // that shows it, whatever else shows it too; any other from its QObject parent
+        if (const auto *action = qobject_cast<const QAction *>(*object)) {
+            const auto shownBy = action->associatedObjects();
+            for (QObject *widget : shownBy) {
+                if (qobject_cast<QMenu *>(widget) && widget != action->parent()) {
+                    return _registry.ref(widget);
+                }
+            }
+        }
+        QObject *parent = _selectors.parentOf(*object);
+        return parent ? _registry.ref(parent) : Registry::nullRef();
+    }
+    if (const auto *item = std::get_if<SyntheticItem>(&target)) {
+        return item->owner ? _registry.ref(item->owner.data()) : Registry::nullRef();
+    }
+    const QPersistentModelIndex &index = std::get<QPersistentModelIndex>(target);
+    const QModelIndex parent = index.parent();
+    // the view that showed it last lists it among its children when the index sits at its root
+    if (QAbstractItemView *view = viewOf(index); view && parent == view->rootIndex()) {
+        return _registry.ref(view);
+    }
+    return parent.isValid() ? _registry.ref(parent) : Registry::nullRef();
 }
 
 QJsonValue Probe::children(const QJsonObject &params)

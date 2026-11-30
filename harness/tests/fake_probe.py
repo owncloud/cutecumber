@@ -224,6 +224,10 @@ class FakeProbe:  # pylint: disable=too-many-instance-attributes
         obj = self._resolve(params["handle"])
         return [self._ref(c) for c in obj.children if c.alive]
 
+    def _m_parent(self, params):
+        parent = self._resolve(params["handle"]).parent
+        return self._ref(parent if parent is not None and parent.alive else None)
+
     def _m_get(self, params):
         obj = self._resolve(params["handle"])
         name = params["name"]

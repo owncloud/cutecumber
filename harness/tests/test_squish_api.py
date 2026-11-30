@@ -135,6 +135,18 @@ def test_find_object_raises_immediately(fake):
     assert fake.sent("find")[0]["ready"] is False
 
 
+def test_object_parent_walks_up_to_the_null_object(fake):
+    stack = fake.add("QStackedWidget")
+    label = fake.add("QLabel", parent=stack)
+    parent = object.parent(RemoteObject(fake.client, label.handle))
+    assert parent == RemoteObject(fake.client, stack.handle)
+    assert object.parent(parent).is_null()
+    with pytest.raises(TypeError):
+        object.parent({"name": "label"})
+    with pytest.raises(TypeError):
+        object.parent(object.parent(parent))
+
+
 def test_find_all_objects_and_children(fake):
     stack = fake.add("QStackedWidget")
     first = fake.add("QLabel", parent=stack)
@@ -145,6 +157,8 @@ def test_find_all_objects_and_children(fake):
         RemoteObject(fake.client, second.handle),
     ]
     assert object.children(RemoteObject(fake.client, stack.handle)) == labels
+    with pytest.raises(TypeError):
+        object.children(RemoteObject(fake.client, None))
 
 
 def test_object_exists_does_not_wait(fake):

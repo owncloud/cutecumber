@@ -15,6 +15,8 @@
 #include <QLocalServer>
 #include <QLocalSocket>
 #include <QMenu>
+#include <QToolBar>
+#include <QTreeView>
 #include <QPushButton>
 #include <QRect>
 #include <QSize>
@@ -217,6 +219,52 @@ private Q_SLOTS:
             classes << child.toObject().value(QStringLiteral("$class")).toString();
         }
         QCOMPARE(classes, QStringList({QStringLiteral("QLabel"), QStringLiteral("QPushButton")}));
+    }
+
+    // object.parent(): the parent the selectors see, a nested index's parent index, the null reference at the top
+    void parentOfObjectsAndItems()
+    {
+        Probe probe;
+        QWidget parent;
+        auto *label = new QLabel(&parent);
+        const auto parentOf = [&](const QJsonObject &ref) {
+            return result(request(probe, QStringLiteral("parent"), {{QStringLiteral("handle"), ref}}));
+        };
+        QCOMPARE(parentOf(probe.registry().ref(label)), QJsonValue(probe.registry().ref(&parent)));
+        QCOMPARE(parentOf(probe.registry().ref(&parent)).toObject().value(QStringLiteral("$handle")), QJsonValue(QJsonValue::Null));
+
+        QStandardItemModel model;
+        auto *top = new QStandardItem(QStringLiteral("top"));
+        top->appendRow(new QStandardItem(QStringLiteral("nested")));
+        model.appendRow(top);
+        const QModelIndex topIndex = model.index(0, 0);
+        const QModelIndex nested = model.index(0, 0, topIndex);
+        QCOMPARE(parentOf(probe.registry().ref(nested)), QJsonValue(probe.registry().ref(topIndex)));
+        // no view has shown the model: the top of the model has no parent
+        QCOMPARE(parentOf(probe.registry().ref(topIndex)).toObject().value(QStringLiteral("$handle")), QJsonValue(QJsonValue::Null));
+        // once a view lists it among its children, an index at the view's root hangs from the view
+        QTreeView view;
+        view.setModel(&model);
+        const QJsonObject viewRef = probe.registry().ref(&view);
+        QVERIFY(result(request(probe, QStringLiteral("children"), {{QStringLiteral("handle"), viewRef}})).toArray().contains(probe.registry().ref(topIndex)));
+        QCOMPARE(parentOf(probe.registry().ref(topIndex)), QJsonValue(viewRef));
+        QCOMPARE(parentOf(probe.registry().ref(nested)), QJsonValue(probe.registry().ref(topIndex)));
+
+        // an action hangs from the menu that shows it, as `children` and `container` have it, not from its QObject parent
+        QWidget window;
+        QMenu menu;
+        auto *action = new QAction(QStringLiteral("Open"), &window);
+        menu.addAction(action);
+        QCOMPARE(parentOf(probe.registry().ref(action)), QJsonValue(probe.registry().ref(&menu)));
+        // whatever showed it first: a toolbar does not list actions among its children, a menu does
+        QToolBar toolbar;
+        auto *shared = new QAction(QStringLiteral("Save"), &window);
+        toolbar.addAction(shared);
+        menu.addAction(shared);
+        QCOMPARE(parentOf(probe.registry().ref(shared)), QJsonValue(probe.registry().ref(&menu)));
+        QAction loose(QStringLiteral("loose"), &window);
+        toolbar.addAction(&loose);
+        QCOMPARE(parentOf(probe.registry().ref(&loose)), QJsonValue(probe.registry().ref(&window)));
     }
 
     void menuChildrenIncludeActions()

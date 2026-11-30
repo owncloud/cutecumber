@@ -9,9 +9,16 @@ from cutecumber.selectors import encode
 
 def children(obj):
     """The direct children of a live object."""
-    if not isinstance(obj, RemoteObject):
-        raise TypeError(f"object.children() needs an object, got {obj!r}")
+    if not isinstance(obj, RemoteObject) or obj.is_null():
+        raise TypeError(f"object.children() needs a live object, got {obj!r}")
     return wrap(obj.client, request(obj.client, "children", handle=obj.handle))
+
+
+def parent(obj):
+    """The parent of a live object, as the selectors see it; the null object at the top."""
+    if not isinstance(obj, RemoteObject) or obj.is_null():
+        raise TypeError(f"object.parent() needs a live object, got {obj!r}")
+    return wrap(obj.client, request(obj.client, "parent", handle=obj.handle))
 
 
 def exists(sel):
