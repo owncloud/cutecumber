@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 ownCloud GmbH - A Kiteworks Company and ownCloud contributors
+# SPDX-License-Identifier: MIT
+
+# Qt installer of the probe job
+aqtinstall==3.3.0
