@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
-## Unreleased
+## 0.1.3 - 2026-11-30
 
 - [#8](https://github.com/owncloud/cutecumber/pull/8) - Changed: a plain-string `text` selector also
   matches a button (Qt Quick ones too), action, tab or buddied label whose text differs only by mnemonic
