@@ -9,8 +9,9 @@ SPDX-License-Identifier: MIT
 
 - [#6](https://github.com/owncloud/cutecumber/pull/6) - Added: a lookup that times out says why in its
   `LookupError`: the nested `container` or `window` that matches nothing, the single key that rules out
-  the near misses (with their class, objectName and value of that key), or that the object exists but
-  is not ready. `findObject` without a wait raises the plain error, as before.
+  the near misses (with their class, objectName and value of that key), an `occurrence` past the number
+  of matches, a selector part the probe rejects, or that the object exists but is not ready, or appeared
+  or became ready just after the timeout. `findObject` without a wait raises the plain error, as before.
 
 ## 0.1.1 - 2026-11-30
 

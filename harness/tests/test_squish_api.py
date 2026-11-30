@@ -499,3 +499,24 @@ def test_lookup_error_says_when_the_object_became_ready_after_the_timeout(fake):
     with pytest.raises(LookupError) as caught:
         squish.waitForObject({"name": "tree", "type": "QTreeView"})
     assert "it became ready just after the timeout" in str(caught.value)
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_says_when_the_object_appeared_after_the_timeout(fake):
+    def create_on_explain(method, _):
+        # the request is recorded before this runs: the first findAll is explain's
+        if method == "findAll" and len(fake.sent("findAll")) == 1:
+            fake.add("QDialog", props={"name": "dlg"})
+
+    fake.before_request = create_on_explain
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObjectExists({"name": "dlg", "type": "QDialog"})
+    assert "it appeared just after the timeout" in str(caught.value)
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_of_a_scope_only_selector_does_not_deny_the_scope(fake):
+    fake.add("QDialog", props={"name": "main"})
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject({"container": {"name": "main"}})
+    assert "no object has container" not in str(caught.value)

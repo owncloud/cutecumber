@@ -33,7 +33,8 @@ def explain(client, selector, ready):
         return _explain(client, selector, ready, 0, None)
     except _Rejected as err:
         return [f"the probe rejected a part of the selector: {err}"]
-    except (ProbeError, RuntimeError, ConnectionError, TimeoutError) as err:
+    except (ProbeError, RuntimeError, ConnectionError, TimeoutError, ValueError) as err:
+        # ValueError: an answer that is no JSON
         return [f"(no explanation: {err})"]
 
 
@@ -43,7 +44,7 @@ def _find_all(client, selector):
     except ProbeError as err:
         if err.code == "BadRequest":
             raise _Rejected(err.message) from err
-        raise
+        return []  # a handle in it died since: this question has no answer
 
 
 def _is_selector(value):
@@ -54,10 +55,17 @@ def _explain(client, selector, ready, depth, found):
     if found is None:
         found = _find_all(client, selector)
     if found:
-        return [_not_ready(client, selector, found)] if ready else []
+        if ready:
+            return [_not_ready(client, selector, found)]
+        return ["it appeared just after the timeout"] if depth == 0 else []
     if "occurrence" in selector:
+        occurrence = selector["occurrence"]
         selector = {k: v for k, v in selector.items() if k != "occurrence"}
-        if matches := _find_all(client, selector):
+        try:
+            matches = _find_all(client, selector)
+        except _Rejected:
+            matches = []
+        if matches and isinstance(occurrence, int) and len(matches) < occurrence:
             return [f"there are only {_count(matches)} without 'occurrence'"]
     # a scope that matches nothing is the cause; explain it instead
     for key in _SCOPE_KEYS:
@@ -68,7 +76,7 @@ def _explain(client, selector, ready, depth, found):
                 nested = _explain(client, scope, False, depth + 1, [])
                 lines += ["  " + line for line in nested]
             return lines
-    if len(selector) == 1:
+    if len(selector) == 1 and next(iter(selector)) not in _SCOPE_KEYS:
         ((key, value),) = selector.items()
         return [f"no object has {key}={value!r}"]
     lines = []
