@@ -14,6 +14,13 @@ def children(obj):
     return wrap(obj.client, request(obj.client, "children", handle=obj.handle))
 
 
+def parent(obj):
+    """The parent of a live object, as the selectors see it; the null object at the top."""
+    if not isinstance(obj, RemoteObject):
+        raise TypeError(f"object.parent() needs an object, got {obj!r}")
+    return wrap(obj.client, request(obj.client, "parent", handle=obj.handle))
+
+
 def exists(sel):
     """Whether the selector matches an object now, without waiting."""
     if isinstance(sel, RemoteObject):

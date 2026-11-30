@@ -108,7 +108,7 @@ The runner provides these modules under their Squish names:
   `applicationContextList`, `currentApplicationContext`, `squish.Qt` and `testSettings`.
 - `test`: `compare`, `verify`, `fail`, `warning`, `log`, `resultCount`, `startVideoCapture` and
   `stopVideoCapture`.
-- `object`: `children`, `exists`.
+- `object`: `children`, `exists`, `parent`.
 - `objectmaphelper`: `RegularExpression`, `Wildcard`.
 - `squishinfo`.
 

@@ -5,6 +5,13 @@ SPDX-License-Identifier: MIT
 
 # Changelog
 
+## Unreleased
+
+- [#10](https://github.com/owncloud/cutecumber/pull/10) - Added: `object.parent(obj)`, Squish's parent of
+  an object, through a new probe request `parent`: the parent the selectors see (a Qt Quick item's visual
+  parent, the view of a tab or header item, a nested model index's parent index), and the null object at
+  the top.
+
 ## 0.1.3 - 2026-11-30
 
 - [#8](https://github.com/owncloud/cutecumber/pull/8) - Changed: a plain-string `text` selector also

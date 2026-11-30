@@ -219,6 +219,28 @@ private Q_SLOTS:
         QCOMPARE(classes, QStringList({QStringLiteral("QLabel"), QStringLiteral("QPushButton")}));
     }
 
+    // object.parent(): the parent the selectors see, a nested index's parent index, the null reference at the top
+    void parentOfObjectsAndItems()
+    {
+        Probe probe;
+        QWidget parent;
+        auto *label = new QLabel(&parent);
+        const auto parentOf = [&](const QJsonObject &ref) {
+            return result(request(probe, QStringLiteral("parent"), {{QStringLiteral("handle"), ref}}));
+        };
+        QCOMPARE(parentOf(probe.registry().ref(label)), QJsonValue(probe.registry().ref(&parent)));
+        QCOMPARE(parentOf(probe.registry().ref(&parent)).toObject().value(QStringLiteral("$handle")), QJsonValue(QJsonValue::Null));
+
+        QStandardItemModel model;
+        auto *top = new QStandardItem(QStringLiteral("top"));
+        top->appendRow(new QStandardItem(QStringLiteral("nested")));
+        model.appendRow(top);
+        const QModelIndex topIndex = model.index(0, 0);
+        const QModelIndex nested = model.index(0, 0, topIndex);
+        QCOMPARE(parentOf(probe.registry().ref(nested)), QJsonValue(probe.registry().ref(topIndex)));
+        QCOMPARE(parentOf(probe.registry().ref(topIndex)).toObject().value(QStringLiteral("$handle")), QJsonValue(QJsonValue::Null));
+    }
+
     void menuChildrenIncludeActions()
     {
         Probe probe;

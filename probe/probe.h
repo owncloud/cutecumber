@@ -86,6 +86,7 @@ private:
     void registerBuiltinMethods();
     QJsonValue get(const QJsonObject &params);
     QJsonValue children(const QJsonObject &params);
+    QJsonValue parent(const QJsonObject &params);
 
     void onNewConnection();
     void onReadyRead();

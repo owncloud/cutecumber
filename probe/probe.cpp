@@ -161,6 +161,7 @@ void Probe::registerBuiltinMethods()
     });
     registerMethod(QStringLiteral("get"), [this](const QJsonObject &params) { return get(params); });
     registerMethod(QStringLiteral("children"), [this](const QJsonObject &params) { return children(params); });
+    registerMethod(QStringLiteral("parent"), [this](const QJsonObject &params) { return parent(params); });
     registerMethod(QStringLiteral("release"), [this](const QJsonObject &) -> QJsonValue {
         _registry.clear();
         return QJsonValue::Null;
@@ -256,6 +257,22 @@ QJsonValue Probe::get(const QJsonObject &params)
     }
     throw ProbeError{QStringLiteral("NoSuchProperty"), QStringLiteral("%1 has no property %2").arg(_registry.className(target), name),
         QJsonObject{{QStringLiteral("isMethod"), isMethod(target, name)}}};
+}
+
+// The parent the selectors see: a Qt Quick item's visual parent, the view of a tab or header item, the parent index of a
+// nested model index (the null reference at the top of a model); the null reference for a parentless object
+QJsonValue Probe::parent(const QJsonObject &params)
+{
+    const Target target = _registry.resolve(params.value(QStringLiteral("handle")));
+    if (const auto *object = std::get_if<QObject *>(&target)) {
+        QObject *parent = _selectors.parentOf(*object);
+        return parent ? _registry.ref(parent) : Registry::nullRef();
+    }
+    if (const auto *item = std::get_if<SyntheticItem>(&target)) {
+        return item->owner ? _registry.ref(item->owner.data()) : Registry::nullRef();
+    }
+    const QModelIndex parent = std::get<QPersistentModelIndex>(target).parent();
+    return parent.isValid() ? _registry.ref(parent) : Registry::nullRef();
 }
 
 QJsonValue Probe::children(const QJsonObject &params)
