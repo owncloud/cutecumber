@@ -10,6 +10,7 @@ import inspect
 import time
 
 from cutecumber.client import current_client
+from cutecumber.explain import explain
 from cutecumber.proxy import RemoteObject, request, wrap
 from cutecumber.selectors import encode, encode_value
 from cutecumber.settings import test_settings
@@ -64,7 +65,13 @@ def _poll_find(sel, ready, timeout):
             return sel if isinstance(sel, RemoteObject) else found
         if (remaining := deadline - time.monotonic()) <= 0:
             state = "ready" if ready else "existing"
-            raise LookupError(f"no {state} object after {timeout} ms: {sel!r}")
+            message = f"no {state} object after {timeout} ms: {sel!r}"
+            # after a real wait only: findObject (no wait) is how a suite checks for absence
+            if timeout > 0 and not isinstance(sel, RemoteObject):
+                message += "".join(
+                    f"\n  {line}" for line in explain(client, encoded, ready)
+                )
+            raise LookupError(message)
         time.sleep(min(_POLL_INTERVAL, remaining))
 
 

@@ -395,3 +395,75 @@ def test_no_current_client_is_a_clear_error():
     client_module.set_current_client(None)
     with pytest.raises(RuntimeError, match="no application"):
         squish.findObject(TREE)
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_names_the_key_that_rules_out_a_near_miss(fake):
+    fake.add(
+        "OCC::PostfixLineEdit",
+        props={"name": "urlLineEdit", "objectName": "urlLineEdit"},
+    )
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject({"name": "urlLineEdit", "type": "QLineEdit", "visible": 1})
+    assert (
+        "without 'type' it matches 1 object: OCC::PostfixLineEdit 'urlLineEdit'"
+        in str(caught.value)
+    )
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_names_the_scope_that_matches_nothing(fake):
+    fake.add("QPushButton", props={"text": "Yes"})
+    scope = {"name": "dialog", "type": "QDialog"}
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject({"container": scope, "text": "Yes", "type": "QPushButton"})
+    message = str(caught.value)
+    assert (
+        "its container matches nothing: {'name': 'dialog', 'type': 'QDialog'}"
+        in message
+    )
+    # and, indented, why the scope found nothing
+    assert "\n    no single key explains it" in message
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_shows_the_value_of_a_mismatched_property(fake):
+    dialog = fake.add("QDialog", props={"name": "dialog", "objectName": "dialog"})
+    fake.add("QPushButton", parent=dialog, props={"text": "&Yes", "objectName": "yes"})
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject(
+            {"container": {"name": "dialog"}, "text": "Yes", "type": "QPushButton"}
+        )
+    assert (
+        "without 'text' it matches 1 object: QPushButton 'yes' with text='&Yes'"
+        in str(caught.value)
+    )
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_says_when_the_object_exists_but_is_not_ready(fake):
+    fake.add("QTreeView", props={"name": "tree", "objectName": "tree"}, visible=False)
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject({"name": "tree", "type": "QTreeView"})
+    assert "it exists but is not ready: QTreeView 'tree' (visible=False)" in str(
+        caught.value
+    )
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_describes_a_bounded_number_of_near_misses(fake):
+    for index in range(5):
+        fake.add("QPushButton", props={"text": f"button {index}"})
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject({"text": "OK", "type": "QPushButton"})
+    message = str(caught.value)
+    assert "without 'text' it matches 5 objects:" in message
+    assert "and 2 more" in message
+
+
+def test_find_object_without_waiting_explains_nothing(fake):
+    fake.add("OCC::PostfixLineEdit", props={"name": "urlLineEdit"})
+    with pytest.raises(LookupError) as caught:
+        squish.findObject({"name": "urlLineEdit", "type": "QLineEdit"})
+    assert "\n" not in str(caught.value)
+    assert not fake.sent("findAll")
