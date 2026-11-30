@@ -467,3 +467,35 @@ def test_find_object_without_waiting_explains_nothing(fake):
         squish.findObject({"name": "urlLineEdit", "type": "QLineEdit"})
     assert "\n" not in str(caught.value)
     assert not fake.sent("findAll")
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_says_when_occurrence_asks_for_too_many(fake):
+    for _ in range(2):
+        fake.add("QPushButton", props={"text": "OK"})
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject({"text": "OK", "type": "QPushButton", "occurrence": 3})
+    assert "there are only 2 objects without 'occurrence'" in str(caught.value)
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_of_a_single_key_selector_names_the_missing_value(fake):
+    fake.add("QLineEdit", props={"name": "other"})
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject({"name": "urlLineEdit"})
+    assert "no object has name='urlLineEdit'" in str(caught.value)
+    assert "no single key explains it" not in str(caught.value)
+
+
+@pytest.mark.usefixtures("short_timeout")
+def test_lookup_error_says_when_the_object_became_ready_after_the_timeout(fake):
+    tree = fake.add("QTreeView", props={"name": "tree"}, visible=False)
+
+    def show_on_explain(method, _):
+        if method == "findAll":
+            tree.visible = True
+
+    fake.before_request = show_on_explain
+    with pytest.raises(LookupError) as caught:
+        squish.waitForObject({"name": "tree", "type": "QTreeView"})
+    assert "it became ready just after the timeout" in str(caught.value)
