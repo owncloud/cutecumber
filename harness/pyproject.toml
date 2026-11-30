@@ -12,7 +12,7 @@ description = "Squish-compatible BDD GUI test runner for Qt Widgets and Qt Quick
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-dependencies = ["gherkin-official>=29,<30"]
+dependencies = ["gherkin-official>=29,<43"]
 
 [project.optional-dependencies]
 test = ["pytest"]
