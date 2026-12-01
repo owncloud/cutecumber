@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 ownCloud GmbH - A Kiteworks Company and ownCloud contributors
+SPDX-License-Identifier: MIT
+-->
+
 > **Origin note.** This implementation plan was written in owncloud/client, where CuteCumber started as
 > `test/gui/probe` and `test/gui/harness` (pull request #12720), before the tool moved into this repository.
 > It is kept as history: the paths, names and layout in it predate the split and refer to the client at
