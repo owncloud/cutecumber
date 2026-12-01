@@ -37,16 +37,18 @@ tests with it.
 
 ## Build & Test Commands
 
+Run from the repository root:
+
 ```bash
 # runner
-cd harness && pip install -e ".[test]" -r ../ci/requirements-lint.txt
-pytest && black --check . && pylint cutecumber cutecumber/shim/*.py tests/*.py
+(cd harness && pip install -e ".[test]" -r ../ci/requirements-lint.txt \
+  && pytest && black --check . && pylint cutecumber cutecumber/shim/*.py tests/*.py)
 # probe
 cmake -S probe -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build build
 QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
-# licensing and workflows
+# licensing and workflows (zizmor pinned as in CI)
 pipx run reuse lint
-zizmor .github
+pip install -r ci/requirements-zizmor.txt && zizmor .github
 ```
 
 ## Development Conventions

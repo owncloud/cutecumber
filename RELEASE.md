@@ -14,7 +14,8 @@ minor version).
 1. Open a pull request `release: X.Y.Z` from a branch `release/X.Y.Z` that
    - renames `## Unreleased` in [CHANGELOG.md](CHANGELOG.md) to `## X.Y.Z - YYYY-MM-DD`,
    - sets `version` in `harness/pyproject.toml` and `VERSION` in `project()` of `probe/CMakeLists.txt`,
-   - updates the `GIT_TAG <commit sha> # vX.Y.Z` comment in the README's quick start.
+   - updates the `GIT_TAG <commit sha> # vX.Y.Z` comment in the README's quick start and, on a minor
+     version bump, its `find_package(CutecumberProbe X.Y)` example.
 2. Once it is merged, tag the merge commit on `main` as `vX.Y.Z` and push the tag.
 3. Publish a GitHub release `CuteCumber X.Y.Z` for the tag, with the version's CHANGELOG section as notes.
 
