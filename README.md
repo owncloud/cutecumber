@@ -165,6 +165,10 @@ pylint cutecumber cutecumber/shim/*.py tests/*.py
 CI (`.github/workflows/ci.yml`) builds the probe with Qt 6.8 and runs its tests, runs the runner's tests
 on Python 3.10 and 3.12 with black and pylint, and checks the workflows with zizmor.
 
+## Security
+
+Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
