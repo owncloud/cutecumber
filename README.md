@@ -154,6 +154,9 @@ owncloud/client and the decisions behind it.
 
 ## Development
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules and [RELEASE.md](RELEASE.md) for releases. The
+runner's checks:
+
 ```sh
 cd harness
 pip install -e ".[test]" -r ../ci/requirements-lint.txt
@@ -163,7 +166,8 @@ pylint cutecumber cutecumber/shim/*.py tests/*.py
 ```
 
 CI (`.github/workflows/ci.yml`) builds the probe with Qt 6.8 and runs its tests, runs the runner's tests
-on Python 3.10 and 3.12 with black and pylint, and checks the workflows with zizmor.
+on Python 3.10 and 3.12 with black and pylint, checks the workflows with zizmor and the licensing with
+`reuse lint`.
 
 ## License
 

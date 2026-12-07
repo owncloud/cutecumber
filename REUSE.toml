@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 ownCloud GmbH - A Kiteworks Company and ownCloud contributors
+# SPDX-License-Identifier: MIT
+
+version = 1
+SPDX-PackageName = "cutecumber"
+SPDX-PackageSupplier = "ownCloud GmbH - A Kiteworks Company <ospo@kiteworks.com>"
+SPDX-PackageDownloadLocation = "https://github.com/owncloud/cutecumber"
