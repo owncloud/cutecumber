@@ -169,6 +169,10 @@ CI (`.github/workflows/ci.yml`) builds the probe with Qt 6.8 and runs its tests,
 on Python 3.10 and 3.12 with black and pylint, checks the workflows with zizmor and the licensing with
 `reuse lint`.
 
+## Security
+
+Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
